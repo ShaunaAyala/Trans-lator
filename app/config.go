@@ -60,6 +60,7 @@ func defaultConfig() Config {
 		ShowOriginal: true,
 		CellSize:     2,
 		Skin:         "minimal",
+		Engine:       "google_free",
 		X:            40, Y: 260, W: 460, H: 320,
 	}
 }
@@ -94,6 +95,9 @@ func loadConfig() Config {
 	}
 	if c.MyLang == "" {
 		c.MyLang = "EN-US"
+	}
+	if c.Engine == "" {
+		c.Engine = "google_free"
 	}
 	return c
 }

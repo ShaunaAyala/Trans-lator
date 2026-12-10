@@ -9,11 +9,12 @@ func engineTip() string {
 	noKey := (mode == "google" && app.gKey == "") || (mode == "deepl" && app.key == "") || (mode == "azure" && app.azKey == "")
 	app.mu.Unlock()
 	name := map[string]string{
-		"offline":  T("Offline (free, on this PC)"),
-		"deepl":    T("DeepL (API key)"),
-		"azure":    T("Azure Translator (API key)"),
-		"mymemory": T("MyMemory (free, online)"),
-		"google":   T("Google Cloud (API key)"),
+		"offline":     T("Offline (free, on this PC)"),
+		"deepl":       T("DeepL (API key)"),
+		"azure":       T("Azure Translator (API key)"),
+		"mymemory":    T("MyMemory (free, online)"),
+		"google":      T("Google Cloud (API key)"),
+		"google_free": T("Google Translator: Free"),
 	}[mode]
 	tip := Tf("Translating with %s", name)
 	if noKey {

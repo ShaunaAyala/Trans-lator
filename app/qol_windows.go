@@ -48,6 +48,8 @@ func translationMenu() []MenuItem {
 			Tip: T("Free online translation, no key. About 5,000 characters a day; after that, or without internet, Trans-lator translates offline.")},
 		{Label: T("Google Cloud (API key)"), ID: cmdEngGoogle, Checked: mode == "google", Radio: true,
 			Tip: T("Very good quality, 500,000 free characters a month. Needs a Google Cloud key in Settings. Falls back to offline if Google fails.")},
+		{Label: T("Google Translator: Free"), ID: cmdEngGoogleFree, Checked: mode == "google_free", Radio: true,
+			Tip: T("Free, no API key needed. Uses Google's public translate endpoint. Falls back to offline if it fails.")},
 		{Sep: true},
 		{Label: T("Download a language now"), Sub: dl},
 		folder,

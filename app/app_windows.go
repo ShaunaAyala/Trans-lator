@@ -135,7 +135,7 @@ func main() {
 	app.key = string(unprotect(app.cfg.DeepLKeyEnc))
 	app.azKey = string(unprotect(app.cfg.AzureKeyEnc))
 	app.gKey = string(unprotect(app.cfg.GoogleKeyEnc))
-	app.status = T("Looking for WoW…")
+	app.status = T("Looking for WoW…") + " · " + engineDisplayName(app.cfg.Engine)
 	app.icon, app.iconSmall = appIcons()
 	loadExtraFonts()
 	applySkin(app.cfg.Skin)
@@ -209,6 +209,24 @@ func setupOffline() {
 
 // engineMode is "offline", "deepl" or "azure". Unset means the online
 // service whose key is saved (DeepL first), otherwise offline.
+func engineDisplayName(mode string) string {
+	switch mode {
+	case "offline":
+		return "Offline"
+	case "deepl":
+		return "DeepL"
+	case "azure":
+		return "Azure"
+	case "mymemory":
+		return "MyMemory"
+	case "google":
+		return "Google Cloud"
+	case "google_free":
+		return "Google Free"
+	}
+	return "Offline"
+}
+
 func (a *App) engineMode() string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -487,7 +505,7 @@ func captureLoop() {
 			case !seenAny:
 				app.setStatus(T("WoW found · type /tl test in game"), statusIdle)
 			case time.Since(lastGood) > 3*time.Second:
-				app.setStatus(T("Live"), statusLive)
+				app.setStatus(T("Live")+" · "+engineDisplayName(app.engineMode()), statusLive)
 			}
 			continue
 		}
@@ -505,7 +523,7 @@ func captureLoop() {
 		badFrames = 0
 		paused := time.Since(lastGood) > 2*time.Second
 		seenAny, lastGood = true, time.Now()
-		app.setStatus(T("Live"), statusLive)
+		app.setStatus(T("Live")+" · "+engineDisplayName(app.engineMode()), statusLive)
 		// The addon keeps showing a message for a while, so the same frame is
 		// read many times. After a pause (a /reload in WoW restarts the count)
 		// a repeated number only counts as new if the message itself differs.
@@ -1014,6 +1032,7 @@ const (
 	cmdEngMyMemory   = 590
 	cmdFullChat      = 591
 	cmdEngGoogle     = 592
+	cmdEngGoogleFree = 593
 	cmdAlertSound    = 508
 	cmdBackCheck     = 511
 	cmdUpdateCheck   = 509
@@ -1026,6 +1045,7 @@ const (
 	cmdMsgReply      = 803
 	cmdMsgThread     = 804
 	cmdMsgAll        = 805
+	cmdKofi          = 806
 )
 
 func trayMenu() {
@@ -1064,7 +1084,7 @@ func trayMenu() {
 		{Label: label, Hint: "Ctrl+Shift+T", ID: cmdToggle},
 		{Label: T("Settings…"), ID: cmdSettings},
 		{Sep: true},
-		{Label: T("Translation"), Sub: translationMenu()},
+		{Label: T("Translation") + "  ·  " + engineDisplayName(app.engineMode()), Sub: translationMenu()},
 		{Label: T("Voice input"), Sub: voice},
 		{Label: T("Skin"), Sub: skinItems},
 		{Label: T("Chat history"), Sub: history},
@@ -1100,7 +1120,9 @@ func trayMenu() {
 		}
 		items = append([]MenuItem{items[0], up, {Sep: true}}, items[1:]...)
 	}
-	items = append(items, MenuItem{Sep: true}, MenuItem{Label: T("Quit Trans-lator"), ID: cmdQuit})
+	items = append(items, MenuItem{Sep: true},
+		MenuItem{Label: "Ko-fi", ID: cmdKofi, Tip: T("Support Trans-lator on Ko-fi.")},
+		MenuItem{Label: T("Quit Trans-lator"), ID: cmdQuit})
 	pSetForegroundWindow.Call(app.overlay)
 	runCommand(showMenuAtCursor(items))
 }
@@ -1119,9 +1141,11 @@ func runCommand(cmd int) {
 		return
 	}
 	switch cmd {
-	case cmdEngOffline, cmdEngDeepL, cmdEngAzure, cmdEngMyMemory, cmdEngGoogle:
+	case cmdKofi:
+		openURL("https://ko-fi.com/shaunaayala")
+	case cmdEngOffline, cmdEngDeepL, cmdEngAzure, cmdEngMyMemory, cmdEngGoogle, cmdEngGoogleFree:
 		app.mu.Lock()
-		app.cfg.Engine = map[int]string{cmdEngOffline: "offline", cmdEngDeepL: "deepl", cmdEngAzure: "azure", cmdEngMyMemory: "mymemory", cmdEngGoogle: "google"}[cmd]
+		app.cfg.Engine = map[int]string{cmdEngOffline: "offline", cmdEngDeepL: "deepl", cmdEngAzure: "azure", cmdEngMyMemory: "mymemory", cmdEngGoogle: "google", cmdEngGoogleFree: "google_free"}[cmd]
 		noKey, noAz, noG := app.key == "", app.azKey == "", app.gKey == ""
 		cfg := app.cfg
 		app.mu.Unlock()

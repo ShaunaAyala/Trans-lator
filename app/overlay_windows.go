@@ -1109,6 +1109,15 @@ func langMenu() {
 				Tip: T("Dungeon short names, classes, specs and loot words stay as they are instead of being translated.")},
 			MenuItem{Label: T("Words never translated…"), ID: 1997,
 				Tip: T("Your own list: names, your guild, anything. Quick way: type /keep and the word in the reply box.")},
+			MenuItem{Sep: true},
+			MenuItem{Label: T("Translation engine") + "  ·  " + engineDisplayName(app.engineMode()), Sub: []MenuItem{
+				{Label: T("Google Translator: Free"), ID: cmdEngGoogleFree, Checked: app.engineMode() == "google_free", Radio: true},
+				{Label: T("Offline (free, on this PC)"), ID: cmdEngOffline, Checked: app.engineMode() == "offline", Radio: true},
+				{Label: T("DeepL (API key)"), ID: cmdEngDeepL, Checked: app.engineMode() == "deepl", Radio: true},
+				{Label: T("Azure Translator (API key)"), ID: cmdEngAzure, Checked: app.engineMode() == "azure", Radio: true},
+				{Label: T("MyMemory (free, online)"), ID: cmdEngMyMemory, Checked: app.engineMode() == "mymemory", Radio: true},
+				{Label: T("Google Cloud (API key)"), ID: cmdEngGoogle, Checked: app.engineMode() == "google", Radio: true},
+			}},
 			MenuItem{Sep: true}, MenuItem{Label: T("Settings…"), ID: 1999})
 		pt, up = POINT{btnSettings.Left, btnSettings.Bottom + sc(2)}, false
 	}
@@ -1159,6 +1168,8 @@ func langMenu() {
 		app.setLang(recent[cmd-1100])
 	case cmd >= 1200 && cmd < 1200+len(targetLangs):
 		app.setLang(targetLangs[cmd-1200].Code)
+	case cmd == cmdEngOffline || cmd == cmdEngDeepL || cmd == cmdEngAzure || cmd == cmdEngMyMemory || cmd == cmdEngGoogle || cmd == cmdEngGoogleFree:
+		runCommand(cmd)
 	}
 }
 
