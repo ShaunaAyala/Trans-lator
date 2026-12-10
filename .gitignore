@@ -1,0 +1,33 @@
+# build outputs
+*.exe
+!whisper-cli.exe
+!translator-mt.exe
+Trans-lator-addon-*.zip
+Trans-lator-addon-*.zip
+*.exe~
+installer/payload/
+
+# licensed fonts: never publish
+fonts/
+*.ttf
+*.otf
+
+# engine build work + local test downloads
+engine/.work/
+build-cache/
+
+# test output
+test/out/
+
+# speech models
+models/
+*.bin
+
+# editor / OS
+.vscode/
+Thumbs.db
+Desktop.ini
+benchmark/
+
+# full-size original (the README uses in-game.jpg)
+assets/screenshots/ingamewithTranslator.png

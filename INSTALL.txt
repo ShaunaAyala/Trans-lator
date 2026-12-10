@@ -1,0 +1,78 @@
+TRANS-LATOR 1.0.0 - CÓMO INSTALAR
+Traduce el chat de World of Warcraft en tiempo real, sin conexión
+==================================================================
+
+Necesitas:
+  - Windows 10 u 11 (64 bits)
+  - World of Warcraft: Classic Era, Anniversary, Forever, Mists of
+    Pandaria Classic o Retail
+  - Nada más: Trans-lator traduce sin conexión en tu PC. No hace falta
+    cuenta ni clave.
+
+
+PASO 1 - INSTALAR
+-----------------
+  1. Descarga Trans-lator-Setup.exe desde la página de Releases.
+  2. Haz doble clic.
+     Windows puede decir "Windows protegió tu PC" porque el archivo no
+     está firmado. Haz clic en "Más información" y luego en
+     "Ejecutar de todas formas".
+  3. Haz clic en "Sí". No hacen falta permisos de administrador.
+     Trans-lator se instala en:  %LOCALAPPDATA%\Programs\Trans-lator
+  4. Elige si Trans-lator se abre al iniciar Windows.
+  5. El último mensaje dice dónde quedó el addon de WoW.
+     Haz clic en "Sí" para abrir Trans-lator.
+
+  Trans-lator aparece como un ícono de globos de diálogo en la bandeja
+  del sistema (abajo a la derecha, junto al reloj) y como una ventana
+  que puedes poner encima del chat de WoW.
+
+
+PASO 2 - EN EL JUEGO
+--------------------
+  1. Abre WoW. En la pantalla de personajes, en "AddOns", comprueba que
+     "Trans-lator" esté marcado.
+  2. Entra con tu personaje y escribe /tl para abrir la configuración:
+     qué tipos de chat y qué canales traducir.
+  3. Escribe /tl test: tienen que aparecer mensajes de prueba
+     traducidos en la ventana de Trans-lator.
+  4. Pon la ventana de Trans-lator encima del chat de WoW.
+
+  La configuración del addon es la misma para todos tus personajes.
+
+
+AJUSTES ÚTILES (la tuerca de la ventana)
+----------------------------------------
+  - Estilo del chat: estilo WoW o tarjetas.
+  - Texto original: debajo, al pasar el mouse u oculto.
+  - Enviar con Enter: el avión de papel junto al micrófono manda tu
+    respuesta directo a WoW (viene apagado).
+  - Palabras que no se traducen: escribe /keep palabra en la caja de
+    respuesta.
+  - Motor de traducción: offline (por defecto), MyMemory (gratis, en
+    línea), Google Cloud, DeepL o Azure con tu propia clave. Si un motor
+    en línea falla, Trans-lator vuelve solo al offline.
+
+
+SI EL ADDON NO APARECE
+----------------------
+Trans-lator y su instalador lo copian solos. Si hace falta hacerlo a
+mano:
+  1. Busca la carpeta "Trans-lator" dentro de "addon", en la carpeta
+     donde se instaló Trans-lator.
+  2. Cópiala a la carpeta AddOns de tu WoW, por ejemplo:
+        ...\World of Warcraft\_classic_era_\Interface\AddOns\
+     Tiene que quedar así:
+        ...\Interface\AddOns\Trans-lator\Trans-lator.toc
+
+
+DESINSTALAR
+-----------
+  Configuración de Windows > Aplicaciones > Aplicaciones instaladas >
+  Trans-lator > Desinstalar.
+  Tu configuración (%APPDATA%\Trans-lator) y el addon de WoW se quedan; borra
+  esas carpetas a mano si quieres quitarlo todo.
+
+
+Trans-lator es código abierto, licencia MIT.
+Proyecto de fans, no afiliado a Blizzard Entertainment.

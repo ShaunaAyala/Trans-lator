@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="assets/icon.png">
+<title>Trans-lator — traduce el chat de WoW en tiempo real</title>
+<meta name="description" content="Trans-lator traduce el chat de World of Warcraft en tiempo real, sin conexión y sin nube.">
+<style>
+  :root {
+    --bg: #0b0b10;
+    --panel: #14141c;
+    --panel2: #1b1b26;
+    --line: #2a2a3a;
+    --text: #ececf2;
+    --dim: #9a9aae;
+    --blue: #5bcefa;
+    --pink: #f5a9b8;
+    --white: #ffffff;
+    --grey: #b4b4b4;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.6 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    overflow-x: hidden;
+  }
+  a { color: var(--blue); }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  /* background glow */
+  .glow {
+    position: fixed; inset: -20vmax; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(40vmax 40vmax at 15% 10%, rgba(91,206,250,.16), transparent 60%),
+      radial-gradient(40vmax 40vmax at 85% 30%, rgba(245,169,184,.14), transparent 60%),
+      radial-gradient(30vmax 30vmax at 50% 90%, rgba(91,206,250,.08), transparent 60%);
+    animation: drift 22s ease-in-out infinite alternate;
+  }
+  @keyframes drift { to { transform: translate3d(3vmax, -2vmax, 0) rotate(6deg); } }
+
+  /* top bar */
+  header.top {
+    position: sticky; top: 0; z-index: 10;
+    backdrop-filter: blur(10px);
+    background: rgba(11,11,16,.7);
+    border-bottom: 1px solid rgba(255,255,255,.05);
+  }
+  header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+  .logo { font-weight: 800; font-size: 20px; letter-spacing: .3px; text-decoration: none; }
+  nav a { color: var(--dim); text-decoration: none; margin-left: 22px; font-size: 14px; }
+  nav a:hover { color: var(--text); }
+  .lang-switch {
+    margin-left: 22px; display: inline-flex; background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 999px; padding: 2px; vertical-align: middle;
+  }
+  .lang-switch button {
+    background: none; border: 0; color: var(--dim); font: inherit; font-size: 12px; font-weight: 600;
+    padding: 3px 10px; border-radius: 999px; cursor: pointer; transition: background .2s, color .2s;
+  }
+  .lang-switch button:hover { color: var(--text); }
+  .lang-switch button[aria-pressed="true"] { background: linear-gradient(90deg, var(--blue), var(--pink)); color: #15121e; }
+
+  /* the brand word */
+  .trans {
+    background: linear-gradient(90deg, var(--blue), var(--pink), var(--white), var(--pink), var(--blue), var(--pink), var(--white), var(--pink), var(--blue));
+    background-size: 200% 100%;
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: flow 8s linear infinite;
+  }
+  .lator { color: var(--grey); }
+  @keyframes flow { to { background-position: -200% 0; } }
+
+  /* hero */
+  .hero { padding: 72px 0 40px; display: grid; grid-template-columns: 1.05fr 1fr; gap: 48px; align-items: center; }
+  .hero h1 { font-size: clamp(48px, 7vw, 84px); line-height: 1; margin: 0 0 18px; font-weight: 900; letter-spacing: -1.5px; }
+  .hero p.lead { font-size: 20px; color: var(--dim); margin: 0 0 28px; max-width: 30ch; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 30px; }
+  .chip {
+    font-size: 13px; padding: 5px 12px; border-radius: 999px; background: var(--panel2);
+    border: 1px solid var(--line); color: var(--text);
+  }
+  .chip b { color: var(--blue); font-weight: 600; }
+  .btns { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 12px;
+    font-weight: 600; text-decoration: none; transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .btn:hover { transform: translateY(-2px); }
+  .btn.primary {
+    color: #0b0b10;
+    background: linear-gradient(90deg, var(--blue), var(--pink));
+    box-shadow: 0 8px 30px rgba(245,169,184,.25);
+  }
+  .btn.ghost { color: var(--text); border: 1px solid var(--line); background: var(--panel); }
+
+  /* chat demo next to the title */
+  .card-demo {
+    position: relative; border-radius: 18px; padding: 14px;
+    background: linear-gradient(160deg, #1d2a3a 0%, #2b1f33 55%, #15151d 100%);
+    box-shadow: 0 30px 80px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.06);
+  }
+  .card-demo::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background:
+      radial-gradient(60% 50% at 70% 20%, rgba(255,200,120,.18), transparent 70%),
+      repeating-linear-gradient(115deg, rgba(255,255,255,.02) 0 2px, transparent 2px 9px);
+  }
+  .card-demo .window { position: relative; }
+
+  /* the same chat over a game screenshot */
+  .demo {
+    position: relative; border-radius: 18px; aspect-ratio: 16 / 9; text-align: left;
+    background: #2a1a0c url("assets/wow-bg.jpg") center / cover no-repeat;
+    box-shadow: 0 30px 80px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.06);
+    overflow: hidden;
+  }
+  .demo::before { /* keep the chat readable over the game */
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(60% 70% at 0% 75%, rgba(0,0,0,.28), transparent 70%);
+  }
+  .demo .window { position: absolute; left: 1%; bottom: 12.5%; width: 34%; }
+  .demo .msgs { height: 200px; font-size: 12.5px; }
+  /* WoW-style speech bubble over the character */
+  .bubble {
+    position: absolute; left: 50%; bottom: calc(50.5% + 36px); z-index: 1; width: max-content; max-width: 42%;
+    transform: translate(-50%, 8px) scale(.7); transform-origin: 50% 100%; opacity: 0;
+    background: rgba(8,8,10,.88); border: 1.5px solid #d6d6dc; border-radius: 9px;
+    box-shadow: 0 0 0 1px rgba(0,0,0,.7), 0 6px 18px rgba(0,0,0,.45);
+    padding: 7px 20px; color: #aaaaff; font-weight: 500; font-size: 15px; letter-spacing: .3px; line-height: 1.3; text-align: center;
+    transition: opacity .25s ease, transform .35s cubic-bezier(.2,1.5,.4,1);
+  }
+  .plate {
+    position: absolute; left: 50%; bottom: 50.5%; transform: translateX(-50%); z-index: 1;
+    text-align: center; line-height: 1.15; text-shadow: 0 1px 2px #000, 0 0 3px #000; pointer-events: none;
+  }
+  .plate b { display: block; color: #3fc7eb; font-weight: 600; font-size: 14px; }
+  .plate i { display: block; color: #ffd100; font-style: normal; font-size: 11px; }
+  .bubble.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  .bubble::after {
+    content: ""; position: absolute; left: 50%; bottom: -7px; width: 11px; height: 11px;
+    transform: translateX(-50%) rotate(45deg); background: #0b0b0d;
+    border-right: 1.5px solid #d6d6dc; border-bottom: 1.5px solid #d6d6dc;
+  }
+  .live {
+    position: absolute; top: 16px; left: 16px; z-index: 2; font-size: 12px; font-weight: 600; letter-spacing: .4px;
+    padding: 5px 12px; border-radius: 999px; background: rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.15);
+    display: flex; align-items: center; gap: 7px;
+  }
+  .live .rec { width: 8px; height: 8px; border-radius: 50%; background: #ff4d4d; box-shadow: 0 0 8px #ff4d4d; animation: pulse 1.4s ease-in-out infinite; }
+  .window {
+    position: relative; background: rgba(8,8,12,.72); border-radius: 12px;
+    border: 1px solid rgba(255,255,255,.07); backdrop-filter: blur(2px);
+  }
+  .titlebar { display: flex; align-items: center; justify-content: space-between; padding: 9px 14px; border-bottom: 1px solid rgba(255,255,255,.06); }
+  .titlebar .name { font-weight: 800; font-size: 15px; }
+  .status { font-size: 12px; color: var(--dim); display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #45e07a; box-shadow: 0 0 10px #45e07a; animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .45; } }
+  .msgs {
+    height: 330px; padding: 10px 14px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end;
+    font-size: 14px; line-height: 1.45;
+  }
+  .msg { padding: 3px 0; animation: in .45s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes in { from { opacity: 0; transform: translateY(10px); } }
+  .msg .time { color: #77778a; margin-right: 4px; }
+  .msg .orig { display: block; color: #77778a; font-size: 12px; padding-left: 44px; }
+  .msg .tag { color: #77778a; font-size: 11px; margin-left: 6px; }
+  .msg .tr { transition: opacity .3s; }
+  .shimmer {
+    background: linear-gradient(90deg, #555 0%, #ddd 50%, #555 100%); background-size: 200% 100%;
+    -webkit-background-clip: text; background-clip: text; color: transparent !important;
+    animation: shimmer 1s linear infinite;
+  }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+  .reply { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid rgba(255,255,255,.06); }
+  .box {
+    flex: 1; min-height: 34px; border-radius: 8px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08);
+    padding: 6px 10px; font-size: 14px; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden;
+  }
+  .box .target { color: #40ff40; font-weight: 600; }
+  .caret { width: 1px; height: 16px; background: var(--text); animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .icon-btn { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: rgba(255,255,255,.05); color: var(--dim); }
+  .icon-btn.on { color: #0b0b10; background: linear-gradient(135deg, var(--blue), var(--pink)); }
+  .ri { width: 15px; height: 15px; vertical-align: -2px; margin: 0 1px; }
+
+  /* sections */
+  section { padding: 70px 0; }
+  h2 { font-size: clamp(30px, 4vw, 42px); margin: 0 0 10px; letter-spacing: -.5px; }
+  .sub { color: var(--dim); margin: 0 0 36px; max-width: 60ch; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px;
+    transition: transform .2s ease, border-color .2s ease;
+  }
+  .card:hover { transform: translateY(-4px); border-color: rgba(91,206,250,.35); }
+  .card h3 { margin: 12px 0 6px; font-size: 18px; }
+  .card p { margin: 0; color: var(--dim); font-size: 15px; }
+  .card .ic {
+    width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center;
+    background: linear-gradient(135deg, rgba(91,206,250,.18), rgba(245,169,184,.18));
+  }
+
+  /* reveal on scroll */
+  .reveal { opacity: 0; transform: translateY(24px); transition: opacity .7s ease, transform .7s ease; }
+  .reveal.show { opacity: 1; transform: none; }
+
+  /* how it works */
+  .flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; position: relative; }
+  .step { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; position: relative; z-index: 1; }
+  .step .n {
+    width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 14px;
+    color: #0b0b10; background: linear-gradient(135deg, var(--blue), var(--pink));
+  }
+  .step h3 { margin: 12px 0 6px; font-size: 17px; }
+  .step p { margin: 0; color: var(--dim); font-size: 14px; }
+  .wire { position: absolute; left: 6%; right: 6%; top: 35px; height: 2px; background: var(--line); z-index: 0; overflow: hidden; }
+  .wire i {
+    position: absolute; top: -3px; width: 60px; height: 8px; border-radius: 4px;
+    background: linear-gradient(90deg, transparent, var(--blue), var(--pink), transparent);
+    animation: travel 3.2s linear infinite;
+  }
+  .wire i:nth-child(2) { animation-delay: 1.07s; }
+  .wire i:nth-child(3) { animation-delay: 2.14s; }
+  @keyframes travel { from { left: -60px; } to { left: 100%; } }
+  .strip { display: flex; gap: 2px; margin-top: 12px; }
+  .strip span { flex: 1; height: 10px; border-radius: 2px; animation: px 1.6s steps(1) infinite; }
+
+  /* engines */
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); }
+  th, td { text-align: left; padding: 14px 18px; border-bottom: 1px solid var(--line); font-size: 15px; }
+  th { color: var(--dim); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .6px; background: var(--panel2); }
+  tr:last-child td { border-bottom: 0; }
+  .pill { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: rgba(69,224,122,.15); color: #6ff09b; white-space: nowrap; }
+  .pill.alt { background: rgba(91,206,250,.15); color: var(--blue); }
+
+  /* install */
+  ol.install { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; max-width: 720px; }
+  ol.install li {
+    counter-increment: s; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 16px 18px 16px 62px; position: relative;
+  }
+  ol.install li::before {
+    content: counter(s); position: absolute; left: 18px; top: 15px; width: 30px; height: 30px; border-radius: 50%;
+    display: grid; place-items: center; font-weight: 800; font-size: 14px; color: #0b0b10;
+    background: linear-gradient(135deg, var(--blue), var(--pink));
+  }
+  code { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font-size: 14px; }
+
+  footer { padding: 40px 0 60px; color: var(--dim); font-size: 13px; border-top: 1px solid var(--line); }
+  footer p { margin: 6px 0; }
+  .flag { display: inline-flex; height: 10px; width: 36px; border-radius: 3px; overflow: hidden; vertical-align: middle; margin-right: 8px; }
+  .flag i { flex: 1; } .flag i:nth-child(1), .flag i:nth-child(5) { background: var(--blue); }
+  .flag i:nth-child(2), .flag i:nth-child(4) { background: var(--pink); } .flag i:nth-child(3) { background: #fff; }
+
+  @media (max-width: 900px) {
+    .hero { grid-template-columns: 1fr; padding-top: 40px; }
+    .demo { aspect-ratio: auto; padding: 150px 10px 10px; }
+    .demo .window { position: relative; left: auto; bottom: auto; width: 100%; }
+    .bubble, .plate { display: none; }
+    .grid { grid-template-columns: 1fr 1fr; }
+    .flow { grid-template-columns: 1fr 1fr; }
+    .wire { display: none; }
+    nav a.hide-sm { display: none; }
+  }
+  @media (max-width: 560px) { .grid, .flow { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .reveal { opacity: 1; transform: none; }
+  }
+</style>
+</head>
+<body>
+<div class="glow"></div>
+
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="#"><span class="trans">Trans</span><span class="lator">-lator</span></a>
+    <nav>
+      <a class="hide-sm" href="#features" data-i18n="nav.features">Funciones</a>
+      <a class="hide-sm" href="#how" data-i18n="nav.how">Cómo funciona</a>
+      <a class="hide-sm" href="#install" data-i18n="nav.install">Instalar</a>
+      <span class="lang-switch" role="group" aria-label="Idioma / Language">
+        <button type="button" data-lang="es" aria-pressed="true">ES</button>
+        <button type="button" data-lang="en" aria-pressed="false">EN</button>
+      </span>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="hero">
+    <div>
+      <h1><span class="trans">Trans</span><span class="lator">-lator</span></h1>
+      <p class="lead" data-i18n="hero.lead">Lee y responde el chat de World of Warcraft en tu idioma, en tiempo real.</p>
+      <div class="chips">
+        <span class="chip" data-i18n-html="chip.offline"><b>Sin conexión</b> · motor en tu PC</span>
+        <span class="chip" data-i18n-html="chip.free"><b>Gratis</b> · código abierto</span>
+        <span class="chip" data-i18n-html="chip.fast"><b>~10 ms</b> por mensaje</span>
+      </div>
+      <div class="btns">
+        <a class="btn primary" id="dl" href="#install">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M6 11l6 6 6-6M4 21h16"/></svg>
+          <span data-i18n="btn.download">Descargar</span>
+        </a>
+        <a class="btn ghost" id="gh" href="#">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
+          GitHub
+        </a>
+      </div>
+    </div>
+
+    <div class="card-demo" aria-label="Demo animada del chat">
+      <div class="window">
+        <div class="titlebar">
+          <span class="name"><span class="trans">Trans</span><span class="lator">-lator</span></span>
+          <span class="status"><span class="dot"></span><span data-i18n="demo.active">Activo · offline</span></span>
+        </div>
+        <div class="msgs"></div>
+        <div class="reply">
+          <div class="box"><span class="caret"></span></div>
+          <span class="icon-btn" title="Micrófono">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+          </span>
+          <span class="icon-btn on" title="Enter envía a WoW">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 11 21 3l-8 18-2-8-8-2Z"/></svg>
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section id="preview">
+    <h2 class="reveal" data-i18n="prev.title">Así se ve en el juego</h2>
+    <p class="sub reveal" data-i18n="prev.sub">La ventana va encima del chat de WoW. Lo que respondes sale traducido en el chat y en el globo sobre tu personaje.</p>
+    <div class="demo" aria-label="Vista previa en el juego">
+      <div class="bubble"></div>
+      <div class="plate"><b>Shauna</b><i>&lt;Trans-lator&gt;</i></div>
+      <div class="live"><span class="rec"></span><span data-i18n="demo.live">Vista previa real</span></div>
+      <div class="window">
+        <div class="titlebar">
+          <span class="name"><span class="trans">Trans</span><span class="lator">-lator</span></span>
+          <span class="status"><span class="dot"></span><span data-i18n="demo.active">Activo · offline</span></span>
+        </div>
+        <div class="msgs"></div>
+        <div class="reply">
+          <div class="box"><span class="caret"></span></div>
+          <span class="icon-btn" title="Micrófono">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+          </span>
+          <span class="icon-btn on" title="Enter envía a WoW">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 11 21 3l-8 18-2-8-8-2Z"/></svg>
+          </span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <h2 class="reveal" data-i18n="feat.title">Todo lo que pasa en el chat, en tu idioma</h2>
+    <p class="sub reveal" data-i18n="feat.sub">Un addon pequeño dentro del juego y una ventana que se pone encima del chat de WoW.</p>
+    <div class="grid">
+      <div class="card reveal"><div class="ic">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5bcefa" stroke-width="2"><path d="M4 5h16M9 3v2M6 5c1 4 4 7 8 8M14 5c-1 4-4 7-8 9"/><path d="M13 21l4-9 4 9M14.5 18h5" stroke="#f5a9b8"/></svg>
+      </div><h3 data-i18n="f1.t">Traducción en vivo</h3><p data-i18n="f1.d">Grupo, banda, hermandad, susurros, decir y canales. Inglés, portugués y más, traducidos al instante.</p></div>
+      <div class="card reveal"><div class="ic">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5bcefa" stroke-width="2"><rect x="4" y="4" width="16" height="12" rx="2"/><path d="M8 20h8M12 16v4" stroke="#f5a9b8"/></svg>
+      </div><h3 data-i18n="f2.t">Sin conexión, sin nube</h3><p data-i18n="f2.d">El motor de traducción corre en tu PC (el mismo que usa Firefox). Tus mensajes no salen de tu computadora.</p></div>
+      <div class="card reveal"><div class="ic">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5bcefa" stroke-width="2"><path d="M4 6h16v10H9l-5 4V6Z"/><path d="M8 10h8M8 13h5" stroke="#f5a9b8"/></svg>
+      </div><h3 data-i18n="f3.t">Responde en su idioma</h3><p data-i18n="f3.d">Escribe en español y Trans-lator lo manda traducido. Entiende /g, /p, /r, /w Nombre, Ctrl+R y más.</p></div>
+      <div class="card reveal"><div class="ic">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7L12 3Z" stroke="#ffd84a"/></svg>
+      </div><h3 data-i18n="f4.t">Se ve como WoW</h3><p data-i18n="f4.d">Colores de canal y de clase, ítems con el color de su calidad y marcas de banda como en el juego.</p></div>
+      <div class="card reveal"><div class="ic">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5bcefa" stroke-width="2"><path d="M4 7h10M4 12h16M4 17h8"/><circle cx="18" cy="7" r="2" stroke="#f5a9b8"/><circle cx="16" cy="17" r="2" stroke="#f5a9b8"/></svg>
+      </div><h3 data-i18n="f5.t">Entiende la jerga</h3><p data-i18n="f5.d">LFG, WTS, pst, omw, lock, BoE… se quedan como están o se explican. Agrega tus propias palabras con /keep.</p></div>
+      <div class="card reveal"><div class="ic">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5bcefa" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2" stroke="#f5a9b8"/></svg>
+      </div><h3 data-i18n="f6.t">A tu manera</h3><p data-i18n="f6.d">Estilo WoW o tarjetas, original debajo o al pasar el mouse, filtro por canal y un ícono flotante al minimizar.</p></div>
+    </div>
+  </section>
+
+  <section id="how">
+    <h2 class="reveal" data-i18n="how.title">Cómo funciona</h2>
+    <p class="sub reveal" data-i18n="how.sub">Nada se inyecta en el juego: el addon dibuja los mensajes como una franja de colores y Trans-lator la lee de la pantalla.</p>
+    <div class="flow reveal">
+      <div class="wire"><i></i><i></i><i></i></div>
+      <div class="step"><div class="n">1</div><h3 data-i18n="s1.t">Addon</h3><p data-i18n="s1.d">Escucha el chat dentro de WoW, como cualquier addon.</p></div>
+      <div class="step"><div class="n">2</div><h3 data-i18n="s2.t">Franja de píxeles</h3><p data-i18n="s2.d">Codifica cada mensaje en colores, en una franja diminuta.</p>
+        <div class="strip" id="strip"></div></div>
+      <div class="step"><div class="n">3</div><h3 data-i18n="s3.t">Trans-lator</h3><p data-i18n="s3.d">Lee la franja unas 30 veces por segundo y arma el mensaje.</p></div>
+      <div class="step"><div class="n">4</div><h3 data-i18n="s4.t">Motor offline</h3><p data-i18n="s4.d">Traduce en tu PC y lo muestra con el formato de WoW.</p></div>
+    </div>
+  </section>
+
+  <section id="engines">
+    <h2 class="reveal" data-i18n="eng.title">Elige tu motor</h2>
+    <p class="sub reveal" data-i18n="eng.sub">El offline viene por defecto. Los demás son opcionales y, si fallan, Trans-lator vuelve solo al offline.</p>
+    <table class="reveal">
+      <thead><tr><th data-i18n="eng.h1">Motor</th><th data-i18n="eng.h2">Gratis</th><th data-i18n="eng.h3">Necesita</th></tr></thead>
+      <tbody>
+        <tr><td><b>Offline</b> <span class="pill" data-i18n="eng.default">por defecto</span></td><td data-i18n="eng.unl">Ilimitado</td><td data-i18n="eng.nothing">Nada</td></tr>
+        <tr><td><b>MyMemory</b></td><td data-i18n="eng.mm">~5.000 caracteres al día</td><td data-i18n="eng.nothing">Nada</td></tr>
+        <tr><td><b>Google Cloud</b> <span class="pill alt" data-i18n="eng.key">tu clave</span></td><td data-i18n="eng.g">500.000 caracteres al mes</td><td data-i18n="eng.acc">Cuenta y clave API</td></tr>
+        <tr><td><b>DeepL</b> <span class="pill alt" data-i18n="eng.key">tu clave</span></td><td data-i18n="eng.d">500.000 caracteres al mes</td><td data-i18n="eng.acc">Cuenta y clave API</td></tr>
+        <tr><td><b>Azure Translator</b> <span class="pill alt" data-i18n="eng.key">tu clave</span></td><td data-i18n="eng.a">2.000.000 caracteres al mes</td><td data-i18n="eng.acc">Cuenta y clave API</td></tr>
+        <tr><td><b>Google Translator: Free</b></td><td data-i18n="eng.unl">Ilimitado</td><td data-i18n="eng.nothing">Nada</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="install">
+    <h2 class="reveal" data-i18n="inst.title">Instalar</h2>
+    <p class="sub reveal" data-i18n="inst.sub">Windows 10 u 11. El instalador trae todo: la app, el motor, los idiomas y el addon.</p>
+    <ol class="install">
+      <li class="reveal" data-i18n-html="i1">Descarga <code>Trans-lator-Setup.exe</code> desde la página de versiones.</li>
+      <li class="reveal" data-i18n-html="i2">Ejecútalo: instala la app y copia el addon a tu carpeta de WoW.</li>
+      <li class="reveal" data-i18n-html="i3">Entra al juego y escribe <code>/tl</code> para elegir qué canales traducir.</li>
+      <li class="reveal" data-i18n-html="i4">Pon la ventana de Trans-lator sobre el chat de WoW. ¡Listo!</li>
+    </ol>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><span class="flag"><i></i><i></i><i></i><i></i><i></i></span><span data-i18n-html="foot.base">Código abierto, licencia MIT.</span></p>
+    <p data-i18n-html="foot.engine">Traducción offline con <a href="https://github.com/browsermt/bergamot-translator">Bergamot</a> y los modelos de <a href="https://github.com/mozilla/translations">Firefox Translations</a> (MPL-2.0). Jerga de BabelChat y WoW Translator (MIT).</p>
+    <p data-i18n="foot.legal">Proyecto de fans, no afiliado a Blizzard Entertainment. World of Warcraft es una marca registrada de Blizzard Entertainment, Inc.</p>
+  </div>
+</footer>
+
+<script>
+// ---- Edit this: your GitHub "user/repo" -------------------------------
+const REPO = "ShaunaAyala/Trans-lator";
+// ----------------------------------------------------------------------
+
+if (REPO) {
+  document.getElementById("gh").href = "https://github.com/" + REPO;
+  document.getElementById("dl").href = "https://github.com/" + REPO + "/releases/latest";
+} else {
+  document.getElementById("gh").style.display = "none";
+}
+
+/* --- raid target icons: our own simple shapes (not Blizzard's art) --- */
+const ICONS = {
+  star: '<svg class="ri" viewBox="0 0 20 20"><path d="M10 1.5l2.4 5.6 6 .5-4.6 4 1.4 5.9L10 14.4l-5.2 3.1 1.4-5.9-4.6-4 6-.5z" fill="#ffde00" stroke="#222" stroke-width=".8"/></svg>',
+  circle: '<svg class="ri" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="#ff8714" stroke="#222" stroke-width=".8"/></svg>',
+  skull: '<svg class="ri" viewBox="0 0 20 20"><path d="M10 2a7 7 0 0 0-7 7c0 2.4 1.2 4 2.8 5v3h8.4v-3c1.6-1 2.8-2.6 2.8-5a7 7 0 0 0-7-7z" fill="#f5f5f0" stroke="#222" stroke-width=".8"/><circle cx="7.3" cy="9.5" r="1.8" fill="#222"/><circle cx="12.7" cy="9.5" r="1.8" fill="#222"/></svg>'
+};
+
+/* --- i18n ---------------------------------------------------------------- */
+const EN = {
+  "nav.features": "Features", "nav.how": "How it works", "nav.install": "Install",
+  "hero.lead": "Read and answer World of Warcraft chat in your own language, in real time.",
+  "chip.offline": "<b>Offline</b> · engine on your PC", "chip.free": "<b>Free</b> · open source", "chip.fast": "<b>~10 ms</b> per message",
+  "btn.download": "Download", "demo.active": "Active · offline", "demo.live": "Real preview",
+  "prev.title": "What it looks like in game",
+  "prev.sub": "The window sits on top of WoW's chat. What you answer goes out translated, in chat and in the bubble over your character.",
+  "feat.title": "Everything in chat, in your language",
+  "feat.sub": "A small in-game addon and a window that sits on top of WoW's chat.",
+  "f1.t": "Live translation", "f1.d": "Party, raid, guild, whispers, say and channels. English, Portuguese and more, translated instantly.",
+  "f2.t": "Offline, no cloud needed", "f2.d": "The translation engine runs on your PC (the same one Firefox uses). Your messages never leave your computer.",
+  "f3.t": "Reply in their language", "f3.d": "Type in your language and Trans-lator sends it translated. Knows /g, /p, /r, /w Name, Ctrl+R and more.",
+  "f4.t": "Looks like WoW", "f4.d": "Channel and class colours, items in their quality colour and raid markers like in the game.",
+  "f5.t": "Speaks the slang", "f5.d": "LFG, WTS, pst, omw, lock, BoE… stay as they are or get explained. Add your own words with /keep.",
+  "f6.t": "Your way", "f6.d": "WoW style or cards, original text below or on hover, per-channel filters and a floating icon when minimised.",
+  "how.title": "How it works",
+  "how.sub": "Nothing is injected into the game: the addon draws messages as a strip of colours and Trans-lator reads it from the screen.",
+  "s1.t": "Addon", "s1.d": "Listens to chat inside WoW, like any addon.",
+  "s2.t": "Pixel strip", "s2.d": "Encodes each message as colours in a tiny strip.",
+  "s3.t": "Trans-lator", "s3.d": "Reads the strip about 30 times a second and rebuilds the message.",
+  "s4.t": "Offline engine", "s4.d": "Translates on your PC and shows it in WoW's chat format.",
+  "eng.title": "Pick your engine",
+  "eng.sub": "Offline is the default. The others are optional, and if they fail Trans-lator falls back to offline on its own.",
+  "eng.h1": "Engine", "eng.h2": "Free", "eng.h3": "Needs", "eng.default": "default", "eng.unl": "Unlimited", "eng.nothing": "Nothing",
+  "eng.mm": "~5,000 characters a day", "eng.key": "your key", "eng.g": "500,000 characters a month", "eng.d": "500,000 characters a month",
+  "eng.a": "2,000,000 characters a month", "eng.acc": "Account and API key",
+  "inst.title": "Install", "inst.sub": "Windows 10 or 11. The installer has everything: the app, the engine, the languages and the addon.",
+  "i1": "Download <code>Trans-lator-Setup.exe</code> from the releases page.",
+  "i2": "Run it: it installs the app and copies the addon into your WoW folder.",
+  "i3": "Log in and type <code>/tl</code> to choose which channels to translate.",
+  "i4": "Put the Trans-lator window over WoW's chat. Done!",
+  "foot.base": 'Open source, MIT licence.',
+  "foot.engine": 'Offline translation with <a href="https://github.com/browsermt/bergamot-translator">Bergamot</a> and <a href="https://github.com/mozilla/translations">Firefox Translations</a> models (MPL-2.0). Slang data from BabelChat and WoW Translator (MIT).',
+  "foot.legal": "Fan project, not affiliated with Blizzard Entertainment. World of Warcraft is a registered trademark of Blizzard Entertainment, Inc."
+};
+const ES = {};
+document.querySelectorAll("[data-i18n]").forEach(e => ES[e.dataset.i18n] = e.textContent);
+document.querySelectorAll("[data-i18n-html]").forEach(e => ES[e.dataset.i18nHtml] = e.innerHTML);
+let lang = (() => {
+  try { const saved = localStorage.getItem("tl-lang"); if (saved === "es" || saved === "en") return saved; } catch (e) {}
+  return (navigator.language || "es").toLowerCase().startsWith("es") ? "es" : "en";
+})();
+function applyLang() {
+  const d = lang === "es" ? ES : EN;
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i18n]").forEach(e => { if (d[e.dataset.i18n]) e.textContent = d[e.dataset.i18n]; });
+  document.querySelectorAll("[data-i18n-html]").forEach(e => { if (d[e.dataset.i18nHtml]) e.innerHTML = d[e.dataset.i18nHtml]; });
+  document.querySelectorAll(".lang-switch button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
+  restartDemo();
+}
+document.querySelectorAll(".lang-switch button").forEach(b => b.onclick = () => {
+  if (b.dataset.lang === lang) return;
+  lang = b.dataset.lang;
+  try { localStorage.setItem("tl-lang", lang); } catch (e) {}
+  applyLang();
+});
+
+/* --- animated chat demo ---------------------------------------------------- */
+const CH = { P: ["#aaaaff", "Grupo", "Party"], G: ["#40ff40", "Hermandad", "Guild"], W: ["#ff80ff", "Susurro", "Whisper"], S: ["#ffffff", "", ""], C: ["#ffc0c0", "2. Comercio", "2. Trade"] };
+const CLS = { WARRIOR: "#c69b6d", MAGE: "#3fc7eb", PRIEST: "#ffffff", PALADIN: "#f48cba", HUNTER: "#aad372", ROGUE: "#fff468", DRUID: "#ff7c0a", SHAMAN: "#0070dd", WARLOCK: "#8788ee" };
+const Q = { 2: "#1eff00", 3: "#0070dd", 4: "#a335ee" };
+// {i3:Name} = item link of that quality, {star} etc. = raid icon.
+// o = what they wrote, t = what the reader sees (null: already in the reader's language)
+const SCRIPTS = {
+  es: [
+    { ch: "P", who: "Grumbok", cls: "WARRIOR", src: "EN", o: "{skull} first, then {star}. pull in 5", t: "{skull} primero, luego {star}. pulleo en 5" },
+    { ch: "G", who: "Kiruka", cls: "PRIEST", src: "PT", o: "alguém faz Deadmines comigo?", t: "¿alguien hace Minas de la Muerte conmigo?" },
+    { ch: "P", who: "Thalric", cls: "HUNTER", src: "EN", o: "omg i just got {i4:Verigan's Fist}!", t: "¡Dios mío, me tocó {i4:Verigan's Fist}!" },
+    { ch: "W", who: "Kaelyra", cls: "MAGE", src: "EN", o: "ty for the group, gl on your run", t: "gracias por el grupo, buena suerte en tu mazmorra" },
+    { ch: "C", who: "Brantz", cls: "PALADIN", src: "EN", o: "WTS {i3:Lionheart Helm} pst", t: "Vendo {i3:Lionheart Helm}, susurra" },
+    { reply: true, cmd: "/p ", label: "Grupo:", typed: "¿a qué hora es la banda?", out: "what time is the raid?" },
+  ],
+  en: [
+    { ch: "P", who: "Grumbok", cls: "WARRIOR", src: "ES", o: "{skull} primero, luego {star}. pulleo en 5", t: "{skull} first, then {star}. pulling in 5" },
+    { ch: "G", who: "Kiruka", cls: "PRIEST", src: "PT", o: "alguém faz Deadmines comigo?", t: "anyone doing Deadmines with me?" },
+    { ch: "P", who: "Thalric", cls: "HUNTER", src: "DE", o: "omg ich hab gerade {i4:Verigan's Fist} bekommen!", t: "omg I just got {i4:Verigan's Fist}!" },
+    { ch: "W", who: "Kaelyra", cls: "MAGE", src: "FR", o: "merci pour le groupe, bonne chance !", t: "thanks for the group, good luck!" },
+    { ch: "C", who: "Brantz", cls: "PALADIN", src: "RU", o: "Продаю {i3:Lionheart Helm}, пишите в лс", t: "Selling {i3:Lionheart Helm}, whisper me" },
+    { reply: true, cmd: "/p ", label: "Party:", typed: "what time is the raid?", out: "que horas é a raide?" },
+  ],
+};
+function esc(s) { return s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]); }
+function rich(s) {
+  return esc(s)
+    .replace(/\{i(\d):([^}]+)\}/g, (_, q, n) => `<span style="color:${Q[q] || "#fff"}">[${n}]</span>`)
+    .replace(/\{(star|circle|skull)\}/g, (_, n) => ICONS[n]);
+}
+function plain(s) { return s.replace(/\{i\d:([^}]+)\}/g, "[$1]"); }
+function now(k) { const d = new Date(Date.now() + k * 60000); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+
+
+function makeDemo(root) {
+  const msgs = root.querySelector(".msgs");
+  const box = root.querySelector(".box");
+  const bubble = root.querySelector(".bubble");
+  let timer = [], runId = 0;
+  const later = (fn, ms) => { const id = runId; timer.push(setTimeout(() => { if (id === runId) fn(); }, ms)); };
+  function addMsg(m, k) {
+    const [col, tEs, tEn] = CH[m.ch];
+    const tag = lang === "es" ? tEs : tEn;
+    const div = document.createElement("div");
+    div.className = "msg";
+    const translated = m.t;
+    const needsTr = m.t != null;
+    div.innerHTML =
+      `<span class="time">${now(k)}</span>` +
+      `<span style="color:${col}">${tag ? "[" + tag + "] " : ""}[<span style="color:${CLS[m.cls]}">${m.who}</span>]: ` +
+      `<span class="tr ${needsTr ? "shimmer" : ""}">${rich(m.o)}</span></span>` +
+      (needsTr ? `<span class="tag"></span><span class="orig"></span>` : "");
+    msgs.appendChild(div);
+    while (msgs.children.length > 9) msgs.removeChild(msgs.firstChild);
+    if (!needsTr) return;
+    later(() => {
+      const tr = div.querySelector(".tr");
+      tr.style.opacity = 0;
+      later(() => {
+        tr.classList.remove("shimmer");
+        tr.innerHTML = rich(translated);
+        tr.style.opacity = 1;
+        div.querySelector(".tag").textContent = m.src;
+        div.querySelector(".orig").innerHTML = rich(m.o);
+      }, 220);
+    }, 750);
+  }
+
+  function typeReply(r, k, done) {
+    const text = r.typed;
+    const label = r.label;
+    let i = 0;
+    box.innerHTML = '<span class="caret"></span>';
+    const cmd = r.cmd;
+    const step = () => {
+      if (i < cmd.length) { // "/g " turns into a channel label
+        box.innerHTML = esc(cmd.slice(0, i + 1)) + '<span class="caret"></span>';
+        i++; later(step, 110); return;
+      }
+      if (i === cmd.length) { box.innerHTML = `<span class="target" style="color:${CH.P[0]}">${label}</span><span class="t"></span><span class="caret"></span>`; i++; later(step, 250); return; }
+      const j = i - cmd.length - 1;
+      if (j < text.length) { box.querySelector(".t").textContent = text.slice(0, j + 1); i++; later(step, 55); return; }
+      later(() => { // "Enter": the reply goes out translated
+        box.innerHTML = '<span class="caret"></span>';
+        const div = document.createElement("div");
+        div.className = "msg";
+        const sent = r.out;
+        div.innerHTML = `<span class="time">${now(k)}</span><span style="color:${CH.P[0]}">[${lang === "es" ? CH.P[1] : CH.P[2]}] [<span style="color:${CLS.MAGE}">Shauna</span>]: ${esc(sent)}</span>` +
+          `<span class="orig">${esc(text)}</span>`;
+        msgs.appendChild(div);
+        while (msgs.children.length > 9) msgs.removeChild(msgs.firstChild);
+        // ...and WoW shows it in a speech bubble over your character
+        if (bubble) {
+          bubble.textContent = sent;
+          bubble.classList.add("show");
+          later(() => bubble.classList.remove("show"), 4200);
+        }
+        done();
+      }, 600);
+    };
+    step();
+  }
+
+  function restart() {
+    runId++; timer.forEach(clearTimeout); timer = [];
+    msgs.innerHTML = ""; box.innerHTML = '<span class="caret"></span>'; if (bubble) bubble.classList.remove("show");
+    let k = 0;
+    const next = () => {
+      const script = SCRIPTS[lang];
+      const m = script[k % script.length];
+      k++;
+      if (m.reply) { typeReply(m, k, () => later(next, 2200)); return; }
+      addMsg(m, k);
+      later(next, 2300);
+    };
+    later(next, 400);
+  }
+  return restart;
+}
+const demos = [...document.querySelectorAll(".card-demo, .demo")].map(makeDemo);
+function restartDemo() { demos.forEach(r => r()); }
+
+/* --- pixel strip in "how it works" ---------------------------------------- */
+const strip = document.getElementById("strip");
+const palette = ["#5bcefa", "#f5a9b8", "#ffffff", "#7a7aff", "#40ff40", "#ff8714", "#c69b6d", "#3fc7eb"];
+for (let i = 0; i < 16; i++) strip.appendChild(document.createElement("span"));
+function paintStrip() { [...strip.children].forEach(s => s.style.background = palette[Math.floor(Math.random() * palette.length)]); }
+paintStrip();
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) setInterval(paintStrip, 220);
+
+/* --- reveal on scroll ------------------------------------------------------ */
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("show"); io.unobserve(e.target); } }), { threshold: .15 });
+document.querySelectorAll(".reveal").forEach((e, i) => { e.style.transitionDelay = (i % 3) * 90 + "ms"; io.observe(e); });
+
+applyLang();
+</script>
+</body>
+</html>
