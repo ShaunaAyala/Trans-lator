@@ -32,6 +32,8 @@ El addon escucha el chat dentro de WoW y dibuja cada mensaje como una franja dim
 
 En mazmorras y peleas de jefe de Retail, Blizzard oculta el chat a los addons. Esos mensajes no se pueden leer ni traducir.
 
+Si WoW usa HDR y Trans-lator indica que los colores están alterados, escribe `/tl hdr` dentro del juego para activar la captura compatible con HDR. Actualiza tanto el addon como la app de Windows antes de usar este modo. Escribe `/tl test pt` para comprobar que llega una traducción al español. Para traducir canales públicos, activa **Canales** en `/tl`.
+
 ## Compilar
 
 Necesitas Go 1.24 o más nuevo. Ejecuta `build.bat`: genera `Trans-lator.exe`, `Trans-lator-Setup.exe` y el zip del addon. Más detalles en [docs/BUILDING.md](docs/BUILDING.md).

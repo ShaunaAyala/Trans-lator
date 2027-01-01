@@ -447,7 +447,7 @@ func (p *bgraPixels) Size() (int, int) { return p.w, p.h }
 
 func captureLoop() {
 	runtime.LockOSThread()
-	const W, H = stripCols * 4, stripRows * 4
+	const W, H = stripCols * 4, stripRows * stripPlanes * 4
 	screen, _, _ := pGetDC.Call(0)
 	mem, _, _ := pCreateCompatibleDC.Call(screen)
 	bi := BITMAPINFOHEADER{BiSize: 40, BiWidth: W, BiHeight: -H, BiPlanes: 1, BiBitCount: 32}

@@ -13,6 +13,7 @@ const (
 	stripRows   = 6
 	stripCells  = stripCols * stripRows
 	stripHeader = 24
+	stripPlanes = 4
 )
 
 // Pixels gives access to a captured image in 0..255 RGB.
@@ -71,6 +72,9 @@ func hasMarker(p Pixels, cs int) bool {
 			}
 		}
 	}
+	if hasHDRPlanes(p, cs) {
+		return true
+	}
 	// calibration greys must increase
 	var prev int = -1
 	for i := 0; i < 16; i++ {
@@ -88,6 +92,17 @@ func hasMarker(p Pixels, cs int) bool {
 func Decode(p Pixels, cs int) (ChatMessage, error) {
 	if !hasMarker(p, cs) {
 		return ChatMessage{}, errNoMarker
+	}
+	if hasHDRPlanes(p, cs) {
+		return decodeCells(func(cell int) (r, g, b int) {
+			for plane := 0; plane < stripPlanes; plane++ {
+				pr, pg, pb := sample(p, cs, cell+plane*stripCells)
+				r = r<<1 | int(pr>>7)
+				g = g<<1 | int(pg>>7)
+				b = b<<1 | int(pb>>7)
+			}
+			return
+		})
 	}
 	// Per-channel calibration tables: observed value for each level.
 	var cal [3][16]int
@@ -115,10 +130,31 @@ func Decode(p Pixels, cs int) (ChatMessage, error) {
 		}
 		return best
 	}
-	cellLevels := func(cell int) (int, int, int) {
+	return decodeCells(func(cell int) (int, int, int) {
 		r, g, b := sample(p, cs, cell)
 		return level(0, r), level(1, g), level(2, b)
+	})
+}
+
+func hasHDRPlanes(p Pixels, cs int) bool {
+	_, h := p.Size()
+	if h < stripRows*stripPlanes*cs {
+		return false
 	}
+	// Each plane contains the corresponding bit of the known calibration ramp.
+	for plane := 0; plane < stripPlanes; plane++ {
+		for i := 0; i < 16; i++ {
+			r, g, b := sample(p, cs, plane*stripCells+4+i)
+			want := uint8(i>>(stripPlanes-1-plane)) & 1
+			if r>>7 != want || g>>7 != want || b>>7 != want {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func decodeCells(cellLevels func(int) (int, int, int)) (ChatMessage, error) {
 	read12 := func(cell int) int {
 		a, b, c := cellLevels(cell)
 		return a<<8 | b<<4 | c

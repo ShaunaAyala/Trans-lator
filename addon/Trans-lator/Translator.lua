@@ -18,6 +18,8 @@
 --   cells 24+    payload bytes, two nibbles per byte (high nibble first),
 --                packed three nibbles per cell (R, G, B)
 --   Payload: type \031 channelNumber \031 channelName \031 sender \031 text
+--   HDR mode draws those same nibbles in four stacked grids, one bit per
+--   colour channel, most significant bit first. Only 0 and 255 are used.
 
 local ADDON, ns = ...
 local COLS, ROWS = 64, 6
@@ -28,6 +30,7 @@ local SEP = "\031"
 
 local defaults = {
   enabled = true,
+  hdr = false,
   cell = 2,          -- physical pixels per cell
   hold = 0.15,       -- seconds each message stays on screen (0.15 so a stutter in combat doesn't lose lines)
   autohide = true,   -- hide the strip when there is nothing to send
@@ -98,21 +101,34 @@ end
 local function layout()
   if not strip then return end
   local _, physH = GetPhysicalScreenSize()
-  if not physH or physH <= 0 then return end
-  -- UIParent height in its own units times its effective scale is the
-  -- screen height in base units (768); divide by the real pixel height.
-  local base = GetScreenHeight() * UIParent:GetEffectiveScale()
-  strip:SetScale(base / physH)
+  if physH and physH > 0 then
+    -- UIParent height in its own units times its effective scale is the
+    -- screen height in base units (768); divide by the real pixel height.
+    local base = GetScreenHeight() * UIParent:GetEffectiveScale()
+    strip:SetScale(base / physH)
+  end
 
   local c = db.cell
-  strip:SetSize(COLS * c, ROWS * c)
+  local planes = db.hdr and 4 or 1
+  strip:SetSize(COLS * c, ROWS * c * planes)
   strip:ClearAllPoints()
   strip:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
-  for i = 0, NCELLS - 1 do
+  for i = 0, NCELLS * planes - 1 do
     local t = textures[i]
+    if not t then
+      t = strip:CreateTexture(nil, "OVERLAY")
+      if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(false) end
+      if t.SetTexelSnappingBias then t:SetTexelSnappingBias(0) end
+      t:SetColorTexture(0, 0, 0, 1)
+      textures[i] = t
+    end
+    t:Show()
     t:SetSize(c, c)
     t:ClearAllPoints()
     t:SetPoint("TOPLEFT", strip, "TOPLEFT", (i % COLS) * c, -math.floor(i / COLS) * c)
+  end
+  for i = NCELLS * planes, NCELLS * 4 - 1 do
+    if textures[i] then textures[i]:Hide() end
   end
 end
 
@@ -122,13 +138,6 @@ local function buildStrip()
   strip:SetFrameLevel(9000)
   strip:SetClampedToScreen(false)
   strip:EnableMouse(false)
-  for i = 0, NCELLS - 1 do
-    local t = strip:CreateTexture(nil, "OVERLAY")
-    if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(false) end
-    if t.SetTexelSnappingBias then t:SetTexelSnappingBias(0) end
-    t:SetColorTexture(0, 0, 0, 1)
-    textures[i] = t
-  end
   strip:Hide()
   layout()
 end
@@ -170,10 +179,18 @@ local function encode(s, sequence)
   return levels
 end
 
-local function paint()
-  for i = 0, NCELLS - 1 do
-    textures[i]:SetColorTexture(levels[i * 3] / 15, levels[i * 3 + 1] / 15,
-                                levels[i * 3 + 2] / 15, 1)
+local function paint(hdr, target)
+  for plane = 0, hdr and 3 or 0 do
+    local divisor = 2 ^ (3 - plane)
+    for i = 0, NCELLS - 1 do
+      local r, g, b = levels[i * 3], levels[i * 3 + 1], levels[i * 3 + 2]
+      if hdr then
+        r, g, b = math.floor(r / divisor) % 2, math.floor(g / divisor) % 2, math.floor(b / divisor) % 2
+      else
+        r, g, b = r / 15, g / 15, b / 15
+      end
+      target[plane * NCELLS + i]:SetColorTexture(r, g, b, 1)
+    end
   end
 end
 
@@ -281,7 +298,7 @@ local function onUpdate(_, elapsed)
       qhead = qhead + 1
       seq = (seq + 1) % 4096
       encode(payload, seq)
-      paint()
+      paint(db.hdr, textures)
       strip:Show()
       since = 0
     end
@@ -760,6 +777,11 @@ SlashCmdList.TRANSLATOR = function(msg)
     else say(T("usage: /tl test [language], where language is es, ru, pt, de, fr, ja, zh, ko, asia or all")) end
   elseif cmd == "show" then
     say(T("strip pinned %s"):format(onOff(togglePin())))
+  elseif cmd == "hdr" then
+    db.hdr = not db.hdr
+    layout()
+    if levels[0] then paint(db.hdr, textures) end
+    say("HDR: " .. onOff(db.hdr))
   elseif cmd == "autohide" then
     db.autohide = not db.autohide
     if db.autohide and not pinned and not driver:IsShown() then strip:Hide() else strip:Show() end
@@ -833,5 +855,5 @@ ns.pending = function()
 end
 
 -- Test hook (only used by the offline test harness).
-Translator_Test = { encode = encode, clean = clean, cutUtf8 = cutUtf8,
+Translator_Test = { encode = encode, paint = paint, clean = clean, cutUtf8 = cutUtf8,
                 COLS = COLS, ROWS = ROWS, MAXBYTES = MAXBYTES }
