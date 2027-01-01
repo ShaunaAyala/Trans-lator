@@ -40,6 +40,7 @@ tinsert = table.insert
 GetCursorPosition = function() return 150, 100 end
 GetPhysicalScreenSize = function() return 1920, 1080 end
 GetScreenHeight = function() return 768 end
+GetChannelList = function() end
 UnitName = function() return "Max" end
 local now = 1000
 GetTime = function() return now end
@@ -62,6 +63,11 @@ for _, f in ipairs(frames) do
 end
 local db = ns.getDB()
 assert(db and db.minimap and db.customPresets, "defaults")
+assert(db.hdr == false, "standard capture by default")
+SlashCmdList.TRANSLATOR("hdr")
+assert(db.hdr == true, "HDR capture enabled")
+SlashCmdList.TRANSLATOR("hdr")
+assert(db.hdr == false, "standard capture restored")
 
 -- Retail: chat Blizzard hides from addons -> one "X" note, no error
 local evFrame
